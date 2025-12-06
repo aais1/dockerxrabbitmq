@@ -1,0 +1,38 @@
+version: "3.9"
+
+services:
+  rabbitmq:
+    image: rabbitmq:latest
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: user
+      RABBITMQ_DEFAULT_PASS: password
+
+  server:
+    build:
+      context: ./backend
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      # make sure these match the rabbitmq service credentials above
+      RABBITMQ_URL: amqp://user:password@rabbitmq:5672
+      RABBITMQ_QUEUE: learn_queue
+    depends_on:
+      - rabbitmq
+    # wait for rabbitmq to accept TCP connections, then start dev server
+    command: >
+      sh -c "apk add --no-cache netcat-openbsd >/dev/null 2>&1 || true;
+             echo 'waiting for rabbitmq on rabbitmq:5672...';
+             until nc -z rabbitmq 5672; do sleep 1; done;
+             echo 'rabbitmq is reachable — starting backend';
+             npm run dev"
+    ports:
+      - "3000:3000"
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "5173:5173"
